@@ -1,1 +1,110 @@
 
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIPE DISTRICT | Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:white;font-family:Arial,sans-serif}
+header{background:#191919;padding:22px;text-align:center;border-bottom:1px solid #333}
+h1{letter-spacing:4px;margin:0}
+main{max-width:900px;margin:25px auto;padding:15px}
+section{background:#1b1b1b;padding:20px;margin-bottom:20px;border-radius:12px}
+input,textarea{width:100%;padding:13px;margin:8px 0;background:#292929;color:white;border:1px solid #444;border-radius:7px}
+button{background:white;color:black;border:0;padding:12px 17px;border-radius:7px;font-weight:bold;cursor:pointer;margin:5px}
+.danger{background:#b52b2b;color:white}
+.product{padding:12px;border-bottom:1px solid #444}
+.product img{width:85px;height:85px;object-fit:cover;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>HIPE DISTRICT</h1>
+<p>ADMINISTRATOR PANEL</p>
+</header>
+<main>
+<section>
+<h2>➕ Aggiungi prodotto</h2>
+<input id="name" placeholder="Nome prodotto">
+<input id="price" type="number" placeholder="Prezzo (€)">
+<textarea id="description" placeholder="Descrizione"></textarea>
+<input id="photo" type="file" accept="image/*">
+<button onclick="addProduct()">PUBBLICA PRODOTTO</button>
+</section>
+
+<section>
+<h2>📦 Prodotti pubblicati</h2>
+<div id="products">Nessun prodotto caricato.</div>
+</section>
+
+<section>
+<h2>🤝 Richieste rivenditori B2B</h2>
+<p>Le richieste dei rivenditori saranno gestite qui quando collegheremo il database.</p>
+</section>
+</main>
+<script>
+let products=JSON.parse(localStorage.getItem("hipeProducts")||"[]");
+
+function save(){
+localStorage.setItem("hipeProducts",JSON.stringify(products));
+render();
+}
+
+function addProduct(){
+let name=document.getElementById("name").value.trim();
+let price=document.getElementById("price").value;
+let description=document.getElementById("description").value.trim();
+let file=document.getElementById("photo").files[0];
+
+if(!name||!price||!file){
+alert("Inserisci nome, prezzo e foto.");
+return;
+}
+let reader=new FileReader();
+reader.onload=function(){
+products.push({name,price,description,photo:reader.result});
+save();
+document.getElementById("name").value="";
+document.getElementById("price").value="";
+document.getElementById("description").value="";
+document.getElementById("photo").value="";
+};
+reader.readAsDataURL(file);
+}
+
+function removeProduct(i){
+if(confirm("Eliminare questo prodotto?")){
+products.splice(i,1);
+save();
+}
+}
+
+function render(){
+let area=document.getElementById("products");
+area.innerHTML="";
+if(!products.length){area.textContent="Nessun prodotto caricato.";return;}
+products.forEach((p,i)=>{
+let div=document.createElement("div");
+div.className="product";
+let img=document.createElement("img");
+img.src=p.photo;
+let title=document.createElement("h3");
+title.textContent=p.name;
+let price=document.createElement("p");
+price.textContent="€"+p.price;
+let desc=document.createElement("p");
+desc.textContent=p.description;
+let del=document.createElement("button");
+del.className="danger";
+del.textContent="ELIMINA";
+del.onclick=()=>removeProduct(i);
+div.append(img,title,price,desc,del);
+area.appendChild(div);
+});
+}
+render();
+</script>
+</body>
+</html>
