@@ -1,1 +1,383 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIPE DISTRICT | B2B Store</title>
+<meta name="description" content="HIPE DISTRICT - Moda, accessori ed elettronica per rivenditori.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#101010;--panel:#191919;--line:#303030;--white:#fff;--muted:#aaa;--accent:#d7ff45}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:10;background:#111;border-bottom:1px solid var(--line);padding:16px 5%;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.logo{font-size:23px;font-weight:900;letter-spacing:2px}.logo span{color:var(--accent)}
+nav{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+nav a{color:white;text-decoration:none;font-size:14px}
+nav a:hover{color:var(--accent)}
+.btn{background:var(--accent);color:#111;border:0;border-radius:7px;padding:12px 17px;font-weight:800}
+.btn.dark{background:#292929;color:white;border:1px solid #444}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1200px;margin:auto;padding:0 22px}
+.hero{padding:85px 25px 75px;background:linear-gradient(120deg,#202020,#111);border-bottom:1px solid var(--line);text-align:center}
+.eyebrow{color:var(--accent);font-weight:bold;letter-spacing:3px;font-size:12px}
+h1{font-size:clamp(38px,7vw,76px);margin:18px 0;letter-spacing:-3px}
+.hero p{color:#bbb;max-width:600px;margin:0 auto 25px;line-height:1.6}
+section{padding:48px 0}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+h2{font-size:27px;margin:0 0 20px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0 22px}
+input,select,textarea{background:#202020;color:white;border:1px solid #414141;border-radius:7px;padding:12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.tools input{max-width:320px}
+.categories{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 25px}
+.category{background:#202020;color:white;border:1px solid #444;border-radius:30px;padding:9px 15px}
+.category.active{background:var(--accent);color:#111;border-color:var(--accent)}
+.products{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}
+.product{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.product img{width:100%;height:210px;object-fit:cover;background:#252525}
+.product-info{padding:15px}
+.product-info h3{margin:0 0 8px;font-size:17px}
+.product-info p{color:var(--muted);font-size:13px;line-height:1.5;min-height:38px}
+.price{font-size:20px;font-weight:bold;margin:12px 0}
+.stock{font-size:12px;color:#aaa;margin-bottom:12px}
+.empty{padding:30px;text-align:center;color:#aaa;background:#191919;border-radius:10px;grid-column:1/-1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:13px}
+.field label{font-size:13px;color:#ccc}
+.full{grid-column:1/-1}
+.note{font-size:12px;color:#999;line-height:1.5}
+.status{margin-top:12px;font-size:14px;line-height:1.5}
+#accountArea{display:none}
+#cartItems{margin:15px 0}
+.cart-line{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:30px 5%;text-align:center;color:#888;font-size:13px}
+footer a{color:var(--accent)}
+@media(max-width:850px){.products{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){header{align-items:flex-start;flex-direction:column}nav{gap:12px}.products{grid-template-columns:1fr 1fr}.product img{height:150px}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.hero{padding:60px 15px}}
+</style>
+</head>
+<body>
 
+<header>
+  <div class="logo">HIPE <span>DISTRICT</span></div>
+  <nav>
+    <a href="#prodotti">Prodotti</a>
+    <a href="#rivenditori">B2B</a>
+    <a href="#account">Account</a>
+    <a href="#carrello">Carrello (<span id="cartCount">0</span>)</a>
+    <a href="admin.html">Admin</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <div class="eyebrow">WELCOME TO HIPE DISTRICT</div>
+  <h1>YOUR BUSINESS.<br>YOUR DISTRICT.</h1>
+  <p>Moda, accessori ed elettronica. Scopri il catalogo HIPE DISTRICT e candidati per entrare nella nostra rete di rivenditori.</p>
+  <a href="#prodotti"><button class="btn">SCOPRI I PRODOTTI</button></a>
+</div>
+
+<main>
+<section id="prodotti">
+  <div class="section-head">
+    <h2>Il catalogo</h2>
+    <span class="note">Prodotti disponibili nel database</span>
+  </div>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Cerca un prodotto..." aria-label="Cerca un prodotto">
+  </div>
+  <div class="categories">
+    <button class="category active" data-category="Tutti">Tutti</button>
+    <button class="category" data-category="Moda">Moda</button>
+    <button class="category" data-category="Accessori">Accessori</button>
+    <button class="category" data-category="Elettronica">Elettronica</button>
+  </div>
+  <div class="products" id="products">
+    <div class="empty">Caricamento prodotti...</div>
+  </div>
+  <p class="note">I prezzi e la disponibilità sono quelli inseriti nel catalogo. Contatta HIPE DISTRICT per verificare condizioni e disponibilità prima di un acquisto.</p>
+</section>
+
+<section id="carrello">
+  <h2>Il tuo carrello</h2>
+  <div class="panel">
+    <div id="cartItems" class="note">Il carrello è vuoto.</div>
+    <div class="price">Totale indicativo: €<span id="cartTotal">0.00</span></div>
+    <p class="note">Il carrello è una funzione dimostrativa: non vengono effettuati pagamenti né creati ordini.</p>
+    <button class="btn dark" id="clearCart">Svuota carrello</button>
+  </div>
+</section>
+
+<section id="account">
+  <h2>Il tuo account</h2>
+  <div class="panel">
+    <div id="authArea">
+      <p class="note">Accedi oppure crea un account per candidarti come rivenditore.</p>
+      <div class="form-grid">
+        <div class="field full"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="La tua email"></div>
+        <div class="field full"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="La tua password"></div>
+        <div class="field"><label for="fullName">Nome e cognome (per la registrazione)</label><input id="fullName" placeholder="Nome e cognome"></div>
+        <div class="field"><label for="companyName">Nome attività (facoltativo)</label><input id="companyName" placeholder="Nome attività"></div>
+      </div>
+      <div class="tools">
+        <button class="btn" id="loginBtn">Accedi</button>
+        <button class="btn dark" id="signupBtn">Crea account</button>
+      </div>
+    </div>
+    <div id="accountArea">
+      <p id="loggedEmail"></p>
+      <button class="btn dark" id="logoutBtn">Esci dall'account</button>
+    </div>
+    <div class="status" id="authStatus" role="status"></div>
+  </div>
+</section>
+
+<section id="rivenditori">
+  <h2>Diventa rivenditore B2B</h2>
+  <div class="panel">
+    <p class="note">Compila la candidatura per richiedere informazioni sulla possibilità di collaborare con HIPE DISTRICT. Devi prima accedere al tuo account.</p>
+    <div class="form-grid">
+      <div class="field"><label for="appCompany">Nome attività</label><input id="appCompany" placeholder="Nome della tua attività"></div>
+      <div class="field"><label for="appEmail">Email</label><input id="appEmail" type="email" placeholder="Email di contatto"></div>
+      <div class="field"><label for="appPhone">Telefono</label><input id="appPhone" type="tel" placeholder="Numero di telefono"></div>
+      <div class="field"><label for="appCategory">Categoria di interesse</label>
+        <select id="appCategory"><option>Moda</option><option>Accessori</option><option>Elettronica</option><option>Più categorie</option></select>
+      </div>
+      <div class="field full"><label for="appMessage">Presentazione (facoltativa)</label><textarea id="appMessage" rows="4" placeholder="Parlaci della tua attività..."></textarea></div>
+    </div>
+    <button class="btn" id="applyBtn">Invia candidatura</button>
+    <div class="status" id="applyStatus" role="status"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="logo">HIPE <span>DISTRICT</span></div>
+  <p>Moda · Accessori · Elettronica</p>
+  <p>© 2026 HIPE DISTRICT. Tutti i diritti riservati.</p>
+  <p><a href="admin.html">Area amministratore</a></p>
+</footer>
+
+<script>
+const SUPABASE_URL = "https://nsesfhfnhwyymbnbokud.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = " e_2xQGcY-sXsb_publishablW7b0mz5cF5LOg_uTsiokZt";
+
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let allProducts = [];
+let cart = [];
+let activeCategory = "Tutti";
+let currentUser = null;
+
+const productsBox = document.getElementById("products");
+const authStatus = document.getElementById("authStatus");
+
+function showMessage(element, message, isError=false){
+  element.textContent = message;
+  element.style.color = isError ? "#ff8585" : "#d7ff45";
+}
+
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[char]));
+}
+
+async function loadProducts(){
+  productsBox.innerHTML = '<div class="empty">Caricamento prodotti...</div>';
+  const {data,error} = await client
+    .from("products")
+    .select("id,name,description,category,price,stock,image_url")
+    .eq("active",true)
+    .order("created_at",{ascending:false});
+
+  if(error){
+    productsBox.innerHTML = '<div class="empty">Non è stato possibile caricare i prodotti. Riprova più tardi.</div>';
+    console.error(error);
+    return;
+  }
+  allProducts = data || [];
+  renderProducts();
+}
+
+function renderProducts(){
+  const query = document.getElementById("search").value.trim().toLowerCase();
+  const filtered = allProducts.filter(product => {
+    const matchesCategory = activeCategory === "Tutti" ||
+      String(product.category || "").toLowerCase() === activeCategory.toLowerCase();
+    const matchesSearch = ${product.name || ""} ${product.description || ""} ${product.category || ""}.toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
+
+  if(!filtered.length){
+    productsBox.innerHTML = '<div class="empty">Nessun prodotto trovato. Torna a controllare più tardi!</div>';
+    return;
+  }
+
+  productsBox.innerHTML = filtered.map(product => {
+    const image = product.image_url
+      ? <img src="${escapeHTML(product.image_url)}" alt="${escapeHTML(product.name)}" loading="lazy">
+      : <div style="height:210px;background:#252525;display:grid;place-items:center;color:#888">HIPE DISTRICT</div>;
+    const price = Number(product.price || 0).toFixed(2);
+    const stock = Number(product.stock || 0);
+    return `<article class="product">
+      ${image}
+      <div class="product-info">
+        <h3>${escapeHTML(product.name)}</h3>
+        <div class="note">${escapeHTML(product.category || "Altro")}</div>
+        <p>${escapeHTML(product.description || "")}</p>
+        <div class="price">€${price}</div>
+        <div class="stock">${stock > 0 ? "Disponibili: " + stock : "Disponibilità da verificare"}</div>
+        <button class="btn add-cart" data-id="${escapeHTML(product.id)}">Aggiungi al carrello</button>
+      </div>
+    </article>`;
+  }).join("");
+
+  document.querySelectorAll(".add-cart").forEach(button => {
+    button.addEventListener("click", () => addToCart(button.dataset.id));
+  });
+}
+
+function addToCart(id){
+  const product = allProducts.find(item => String(item.id) === String(id));
+  if(!product) return;
+  const existing = cart.find(item => String(item.id) === String(id));
+  if(existing) existing.quantity += 1;
+  else cart.push({...product,quantity:1});
+  renderCart();
+}
+
+function renderCart(){
+  const count = cart.reduce((sum,item) => sum + item.quantity,0);
+  const total = cart.reduce((sum,item) => sum + Number(item.price || 0)*item.quantity,0);
+  document.getElementById("cartCount").textContent = count;
+  document.getElementById("cartTotal").textContent = total.toFixed(2);
+  const box = document.getElementById("cartItems");
+  if(!cart.length){
+    box.textContent = "Il carrello è vuoto.";
+    return;
+  }
+  box.innerHTML = cart.map(item => `
+    <div class="cart-line">
+      <span>${escapeHTML(item.name)} × ${item.quantity}</span>
+      <strong>€${(Number(item.price || 0)*item.quantity).toFixed(2)}</strong>
+    </div>`).join("");
+}
+
+document.querySelectorAll(".category").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".category").forEach(item => item.classList.remove("active"));
+    button.classList.add("active");
+    activeCategory = button.dataset.category;
+    renderProducts();
+  });
+});
+
+document.getElementById("search").addEventListener("input",renderProducts);
+document.getElementById("clearCart").addEventListener("click",() => {
+  cart = [];
+  renderCart();
+});
+
+async function updateAccount(){
+  const {data} = await client.auth.getSession();
+  currentUser = data.session?.user || null;
+  document.getElementById("authArea").style.display = currentUser ? "none" : "block";
+  document.getElementById("accountArea").style.display = currentUser ? "block" : "none";
+  document.getElementById("loggedEmail").textContent = currentUser ? "Accesso effettuato: " + currentUser.email : "";
+}
+
+document.getElementById("loginBtn").addEventListener("click",async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  if(!email || !password){showMessage(authStatus,"Inserisci email e password.",true);return;}
+  const {error} = await client.auth.signInWithPassword({email,password});
+  if(error){showMessage(authStatus,error.message,true);return;}
+  showMessage(authStatus,"Accesso effettuato!");
+  await updateAccount();
+});
+
+document.getElementById("signupBtn").addEventListener("click",async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const fullName = document.getElementById("fullName").value.trim();
+  const companyName = document.getElementById("companyName").value.trim();
+
+  if(!email || !password || !fullName){
+    showMessage(authStatus,"Inserisci email, password e nome.",true);return;
+  }
+  if(password.length < 6){
+    showMessage(authStatus,"La password deve contenere almeno 6 caratteri.",true);return;
+  }
+
+  const {data,error} = await client.auth.signUp({email,password});
+  if(error){showMessage(authStatus,error.message,true);return;}
+
+  if(data.user && data.session){
+    const {error:profileError} = await client.from("profiles").insert({
+      id:data.user.id,
+      full_name:fullName,
+      company_name:companyName
+    });
+    if(profileError) console.error("Profilo:",profileError);
+    showMessage(authStatus,"Account creato! Sei entrato.");
+    await updateAccount();
+  }else{
+    showMessage(authStatus,"Registrazione completata. Controlla la tua email per confermare l'account, poi torna qui per accedere.");
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click",async () => {
+  const {error} = await client.auth.signOut();
+  if(error){showMessage(authStatus,error.message,true);return;}
+  showMessage(authStatus,"Sei uscito dall'account.");
+  await updateAccount();
+});
+
+document.getElementById("applyBtn").addEventListener("click",async () => {
+  const status = document.getElementById("applyStatus");
+  if(!currentUser){
+    showMessage(status,"Per inviare una candidatura devi prima accedere.",true);
+    return;
+  }
+  const company = document.getElementById("appCompany").value.trim();
+  const email = document.getElementById("appEmail").value.trim() || currentUser.email;
+  const phone = document.getElementById("appPhone").value.trim();
+
+  if(!company || !email || !phone){
+    showMessage(status,"Compila nome attività, email e telefono.",true);
+    return;
+  }
+
+  const {error} = await client.from("applications").insert({
+    user_id:currentUser.id,
+    company_name:company,
+    email:email,
+    phone:phone
+  });
+
+  if(error){
+    showMessage(status,"Non è stato possibile inviare la candidatura. Controlla i dati e riprova.",true);
+    console.error(error);
+    return;
+  }
+
+  showMessage(status,"Candidatura inviata! Potrai verificarne lo stato dopo la revisione.");
+  document.getElementById("appCompany").value="";
+  document.getElementById("appPhone").value="";
+  document.getElementById("appMessage").value="";
+});
+
+client.auth.onAuthStateChange(() => {
+  updateAccount();
+});
+
+loadProducts();
+updateAccount();
+renderCart();
+</script>
+</body>
+</html>
