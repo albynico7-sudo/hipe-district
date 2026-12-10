@@ -1,110 +1,341 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HIPE DISTRICT | Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101010;color:white;font-family:Arial,sans-serif}
 header{background:#191919;padding:22px;text-align:center;border-bottom:1px solid #333}
 h1{letter-spacing:4px;margin:0}
-main{max-width:900px;margin:25px auto;padding:15px}
-section{background:#1b1b1b;padding:20px;margin-bottom:20px;border-radius:12px}
-input,textarea{width:100%;padding:13px;margin:8px 0;background:#292929;color:white;border:1px solid #444;border-radius:7px}
-button{background:white;color:black;border:0;padding:12px 17px;border-radius:7px;font-weight:bold;cursor:pointer;margin:5px}
-.danger{background:#b52b2b;color:white}
-.product{padding:12px;border-bottom:1px solid #444}
-.product img{width:85px;height:85px;object-fit:cover;border-radius:8px}
+main{max-width:950px;margin:30px auto;padding:15px}
+.card{background:#1b1b1b;border:1px solid #333;border-radius:12px;padding:20px;margin-bottom:20px}
+input,textarea,select{width:100%;padding:13px;margin:7px 0 14px;background:#292929;color:white;border:1px solid #444;border-radius:6px}
+button{background:white;color:black;border:0;padding:12px 18px;border-radius:6px;font-weight:bold;cursor:pointer;margin:5px 5px 5px 0}
+button.danger{background:#b52b2b;color:white}
+button.secondary{background:#444;color:white}
+.item{border-top:1px solid #444;padding:14px 0;display:flex;gap:15px;align-items:center;flex-wrap:wrap}
+.item img{width:75px;height:75px;object-fit:cover;border-radius:7px}
+.item div{flex:1}
+small{color:#aaa}
+.hidden{display:none}
+#message{padding:10px;color:#ddd}
+h2{font-size:19px}
+nav{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:20px}
 </style>
 </head>
 <body>
 <header>
 <h1>HIPE DISTRICT</h1>
-<p>ADMINISTRATOR PANEL</p>
+<p>PANNELLO AMMINISTRATORE</p>
 </header>
+
 <main>
-<section>
-<h2>➕ Aggiungi prodotto</h2>
+<div id="login" class="card">
+<h2>Accesso amministratore</h2>
+<label>Email</label>
+<input id="email" type="email" placeholder="La tua email">
+<label>Password</label>
+<input id="password" type="password" placeholder="La tua password">
+<button onclick="loginAdmin()">ACCEDI</button>
+<p id="loginMessage"></p>
+</div>
+
+<div id="panel" class="hidden">
+<nav>
+<button onclick="showSection('products')">Prodotti</button>
+<button onclick="showSection('orders')">Ordini</button>
+<button onclick="showSection('applications')">Richieste B2B</button>
+<button class="secondary" onclick="logoutAdmin()">Esci</button>
+</nav>
+
+<section id="products" class="card">
+<h2>Aggiungi prodotto</h2>
+<label>Nome prodotto</label>
 <input id="name" placeholder="Nome prodotto">
-<input id="price" type="number" placeholder="Prezzo (€)">
-<textarea id="description" placeholder="Descrizione"></textarea>
-<input id="photo" type="file" accept="image/*">
+<label>Categoria</label>
+<select id="category">
+<option value="Moda">Moda</option>
+<option value="Accessori">Accessori</option>
+<option value="Elettronica">Elettronica</option>
+</select>
+<label>Descrizione</label>
+<textarea id="description" placeholder="Descrizione prodotto"></textarea>
+<label>Prezzo (€)</label>
+<input id="price" type="number" min="0" step="0.01" placeholder="0.00">
+<label>Quantità disponibile</label>
+<input id="stock" type="number" min="0" step="1" value="1">
+<label>Foto prodotto</label>
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
 <button onclick="addProduct()">PUBBLICA PRODOTTO</button>
+<h2>Prodotti pubblicati</h2>
+<div id="productList">Caricamento...</div>
 </section>
 
-<section>
-<h2>📦 Prodotti pubblicati</h2>
-<div id="products">Nessun prodotto caricato.</div>
+<section id="orders" class="card hidden">
+<h2>Ordini</h2>
+<div id="orderList">Caricamento...</div>
 </section>
 
-<section>
-<h2>🤝 Richieste rivenditori B2B</h2>
-<p>Le richieste dei rivenditori saranno gestite qui quando collegheremo il database.</p>
+<section id="applications" class="card hidden">
+<h2>Richieste rivenditori B2B</h2>
+<div id="applicationList">Caricamento...</div>
 </section>
+</div>
+<p id="message"></p>
 </main>
+
 <script>
-let products=JSON.parse(localStorage.getItem("hipeProducts")||"[]");
+const SUPABASE_URL = "https://nsesfhfnhwyymbnbokud.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_publishable_2xQGcY-sXW7b0mz5cF5LOg_uTsiokZt";
 
-function save(){
-localStorage.setItem("hipeProducts",JSON.stringify(products));
-render();
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let currentUser = null;
+
+function showMessage(text){
+  document.getElementById("message").textContent = text;
 }
 
-function addProduct(){
-let name=document.getElementById("name").value.trim();
-let price=document.getElementById("price").value;
-let description=document.getElementById("description").value.trim();
-let file=document.getElementById("photo").files[0];
+async function loginAdmin(){
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const msg = document.getElementById("loginMessage");
 
-if(!name||!price||!file){
-alert("Inserisci nome, prezzo e foto.");
-return;
-}
-let reader=new FileReader();
-reader.onload=function(){
-products.push({name,price,description,photo:reader.result});
-save();
-document.getElementById("name").value="";
-document.getElementById("price").value="";
-document.getElementById("description").value="";
-document.getElementById("photo").value="";
-};
-reader.readAsDataURL(file);
+  msg.textContent = "Accesso in corso...";
+
+  const {data,error} = await db.auth.signInWithPassword({
+    email,password
+  });
+
+  if(error){
+    msg.textContent = "Errore: " + error.message;
+    return;
+  }
+
+  const {data:isAdmin,error:adminError} = await db.rpc("is_admin");
+
+  if(adminError || isAdmin !== true){
+    await db.auth.signOut();
+    msg.textContent = "Accesso negato: utente non amministratore.";
+    return;
+  }
+
+  currentUser = data.user;
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("panel").classList.remove("hidden");
+  showMessage("Accesso amministratore effettuato.");
+  await loadProducts();
+  await loadOrders();
+  await loadApplications();
 }
 
-function removeProduct(i){
-if(confirm("Eliminare questo prodotto?")){
-products.splice(i,1);
-save();
-}
+async function logoutAdmin(){
+  await db.auth.signOut();
+  currentUser = null;
+  document.getElementById("panel").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("password").value = "";
+  showMessage("Sei uscito dal pannello.");
 }
 
-function render(){
-let area=document.getElementById("products");
-area.innerHTML="";
-if(!products.length){area.textContent="Nessun prodotto caricato.";return;}
-products.forEach((p,i)=>{
-let div=document.createElement("div");
-div.className="product";
-let img=document.createElement("img");
-img.src=p.photo;
-let title=document.createElement("h3");
-title.textContent=p.name;
-let price=document.createElement("p");
-price.textContent="€"+p.price;
-let desc=document.createElement("p");
-desc.textContent=p.description;
-let del=document.createElement("button");
-del.className="danger";
-del.textContent="ELIMINA";
-del.onclick=()=>removeProduct(i);
-div.append(img,title,price,desc,del);
-area.appendChild(div);
+function showSection(id){
+  ["products","orders","applications"].forEach(section=>{
+    document.getElementById(section).classList.toggle("hidden",section!==id);
+  });
+}
+
+async function addProduct(){
+  if(!currentUser) return;
+
+  const name = document.getElementById("name").value.trim();
+  const category = document.getElementById("category").value;
+  const description = document.getElementById("description").value.trim();
+  const price = Number(document.getElementById("price").value);
+  const stock = Number(document.getElementById("stock").value);
+  const file = document.getElementById("photo").files[0];
+
+  if(!name || !Number.isFinite(price) || price < 0 ||
+     !Number.isInteger(stock) || stock < 0){
+    showMessage("Controlla nome, prezzo e quantità.");
+    return;
+  }
+
+  let image_url = null;
+
+  if(file){
+    const allowed = ["image/jpeg","image/png","image/webp"];
+    if(!allowed.includes(file.type) || file.size > 5*1024*1024){
+      showMessage("Usa una foto JPG, PNG o WEBP di massimo 5 MB.");
+      return;
+    }
+
+    const extension = file.type === "image/png" ? "png" :
+                      file.type === "image/webp" ? "webp" : "jpg";
+    const path = currentUser.id + "/" + crypto.randomUUID() + "." + extension;
+
+    const {error:uploadError} = await db.storage
+      .from("product-images")
+      .upload(path,file,{contentType:file.type});
+
+    if(uploadError){
+      showMessage("Errore foto: " + uploadError.message);
+      return;
+    }
+
+    const {data:urlData} = db.storage
+      .from("product-images")
+      .getPublicUrl(path);
+
+    image_url = urlData.publicUrl;
+  }
+
+  const {error} = await db.from("products").insert([{
+    name,category,description,price,stock,image_url,active:true
+  }]);
+
+  if(error){
+    showMessage("Errore prodotto: " + error.message);
+    return;
+  }
+
+  document.getElementById("name").value = "";
+  document.getElementById("description").value = "";
+  document.getElementById("price").value = "";
+  document.getElementById("stock").value = "1";
+  document.getElementById("photo").value = "";
+
+  showMessage("Prodotto pubblicato!");
+  await loadProducts();
+}
+
+async function loadProducts(){
+  const box = document.getElementById("productList");
+  const {data,error} = await db.from("products")
+    .select("*").order("created_at",{ascending:false});
+
+  if(error){
+    box.textContent = "Errore: " + error.message;
+    return;
+  }
+
+  box.innerHTML = "";
+  if(!data.length){
+    box.textContent = "Nessun prodotto ancora.";
+    return;
+  }
+
+  data.forEach(p=>{
+    const item = document.createElement("div");
+    item.className = "item";
+
+    if(p.image_url){
+      const img = document.createElement("img");
+      img.src = p.image_url;
+      img.alt = p.name;
+      item.appendChild(img);
+    }
+
+    const info = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = p.name;
+    const details = document.createElement("p");
+    details.textContent = "€" + Number(p.price).toFixed(2) +
+      " · Quantità: " + p.stock + " · " + p.category;
+    info.append(title,details);
+    item.appendChild(info);
+
+    const del = document.createElement("button");
+    del.className = "danger";
+    del.textContent = "ELIMINA";
+    del.onclick = ()=>deleteProduct(p.id);
+    item.appendChild(del);
+    box.appendChild(item);
+  });
+}
+
+async function deleteProduct(id){
+  if(!confirm("Vuoi eliminare questo prodotto?")) return;
+  const {error} = await db.from("products").delete().eq("id",id);
+  if(error){
+    showMessage("Errore: " + error.message);
+    return;
+  }
+  showMessage("Prodotto eliminato.");
+  await loadProducts();
+}
+
+async function loadOrders(){
+  const box = document.getElementById("orderList");
+  const {data,error} = await db.from("orders")
+    .select("*").order("created_at",{ascending:false});
+
+  if(error){
+    box.textContent = "Errore: " + error.message;
+    return;
+  }
+  box.innerHTML = "";
+  if(!data.length){
+    box.textContent = "Nessun ordine.";
+    return;
+  }
+  data.forEach(o=>{
+    const item = document.createElement("div");
+    item.className = "item";
+    const info = document.createElement("div");
+    info.textContent = "Ordine: " + o.id + " · Totale: €" +
+      Number(o.total).toFixed(2) + " · Stato: " + o.status;
+    item.appendChild(info);
+    box.appendChild(item);
+  });
+}
+
+async function loadApplications(){
+  const box = document.getElementById("applicationList");
+  const {data,error} = await db.from("applications")
+    .select("*").order("created_at",{ascending:false});
+
+  if(error){
+    box.textContent = "Errore: " + error.message;
+    return;
+  }
+  box.innerHTML = "";
+  if(!data.length){
+    box.textContent = "Nessuna richiesta.";
+    return;
+  }
+  data.forEach(a=>{
+    const item = document.createElement("div");
+    item.className = "item";
+    const info = document.createElement("div");
+    info.textContent = a.company_name + " · " + a.email +
+      " · Telefono: " + (a.phone || "Non indicato") +
+      " · Stato: " + a.status;
+    item.appendChild(info);
+    box.appendChild(item);
+  });
+}
+
+db.auth.getSession().then(async ({data})=>{
+  if(data.session){
+    const {data:isAdmin,error} = await db.rpc("is_admin");
+    if(!error && isAdmin === true){
+      currentUser = data.session.user;
+      document.getElementById("login").classList.add("hidden");
+      document.getElementById("panel").classList.remove("hidden");
+      await loadProducts();
+      await loadOrders();
+      await loadApplications();
+    }else{
+      await db.auth.signOut();
+    }
+  }
 });
-}
-render();
 </script>
 </body>
 </html>
